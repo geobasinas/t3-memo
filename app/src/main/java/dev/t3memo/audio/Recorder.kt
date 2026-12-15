@@ -29,6 +29,10 @@ class Recorder(private val scope: CoroutineScope) {
     private val _level = MutableStateFlow(0f)
     val level: StateFlow<Float> = _level
 
+    private val _startedAt = MutableStateFlow<Long?>(null)
+    /** When the running recording began, or null while idle. */
+    val startedAt: StateFlow<Long?> = _startedAt
+
     @SuppressLint("MissingPermission")
     fun start() {
         val min = AudioRecord.getMinBufferSize(
@@ -41,6 +45,7 @@ class Recorder(private val scope: CoroutineScope) {
         record = rec
         pcm.reset()
         rec.startRecording()
+        _startedAt.value = System.currentTimeMillis()
         job = scope.launch(Dispatchers.IO) {
             val buf = ShortArray(1600)
             val bytes = ByteBuffer.allocate(buf.size * 2).order(ByteOrder.LITTLE_ENDIAN)
@@ -70,6 +75,7 @@ class Recorder(private val scope: CoroutineScope) {
         }
         record = null
         _level.value = 0f
+        _startedAt.value = null
         val data = synchronized(pcm) { pcm.toByteArray() }
         writeWav(out, data)
         return data.size / 2 * 1000L / SAMPLE_RATE

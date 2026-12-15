@@ -30,9 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,23 +56,18 @@ import java.util.UUID
 fun HomeScreen(app: App, onOpen: (String) -> Unit, onSettings: () -> Unit) {
     val g = LocalGray.current
     val memos by app.db.memos().observeAll().collectAsState(emptyList())
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var recording by remember { mutableStateOf(false) }
-    var startedAt by remember { mutableLongStateOf(0L) }
+    // The recorder owns this state, so a recording survives leaving and re-entering the screen.
+    val startedAt by app.recorder.startedAt.collectAsState()
+    val recording = startedAt != null
     var elapsed by remember { mutableLongStateOf(0L) }
 
-    fun start() {
-        app.recorder.start()
-        startedAt = System.currentTimeMillis()
-        elapsed = 0
-        recording = true
-    }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) start() }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) app.recorder.start() }
 
-    LaunchedEffect(recording) {
-        while (recording) {
-            elapsed = System.currentTimeMillis() - startedAt
+    LaunchedEffect(startedAt) {
+        val since = startedAt ?: return@LaunchedEffect
+        while (true) {
+            elapsed = System.currentTimeMillis() - since
             delay(200)
         }
     }
@@ -102,8 +95,7 @@ fun HomeScreen(app: App, onOpen: (String) -> Unit, onSettings: () -> Unit) {
                     .semantics { contentDescription = if (recording) "Stop" else "Record" }
                     .clickable {
                         if (recording) {
-                            recording = false
-                            scope.launch {
+                            app.scope.launch {
                                 val id = UUID.randomUUID().toString()
                                 val file = app.audioFile(id)
                                 val duration = app.recorder.stop(file)
@@ -115,7 +107,7 @@ fun HomeScreen(app: App, onOpen: (String) -> Unit, onSettings: () -> Unit) {
                                 app.transcribe(id)
                             }
                         } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            start()
+                            app.recorder.start()
                         } else {
                             permission.launch(Manifest.permission.RECORD_AUDIO)
                         }
