@@ -56,8 +56,10 @@ fun ModelsScreen(app: App, onBack: () -> Unit) {
                     onDownload = { app.models.download(model) },
                     onCancel = { app.models.cancel(model) },
                     onDelete = {
-                        app.transcriber.unload(model.id)
-                        app.models.delete(model)
+                        app.scope.launch {
+                            app.transcriber.unload(model.id)
+                            app.models.delete(model)
+                        }
                     },
                 )
                 Divider()

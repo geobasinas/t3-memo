@@ -35,7 +35,8 @@ class Transcriber(private val store: ModelStore) {
         }
     }
 
-    fun unload(id: String) {
+    /** Waits for a running transcription, so the recognizer is never freed under it. */
+    suspend fun unload(id: String) = lock.withLock {
         if (loadedId == id) {
             recognizer?.release()
             recognizer = null
