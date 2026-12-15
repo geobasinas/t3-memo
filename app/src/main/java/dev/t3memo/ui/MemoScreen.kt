@@ -17,6 +17,8 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,6 +56,17 @@ fun MemoScreen(app: App, id: String, onBack: () -> Unit) {
         if (memo != null && loadedFor != key) {
             text = memo.text
             loadedFor = key
+        }
+    }
+    // Edits made without sending are kept when the screen closes.
+    val latest by rememberUpdatedState(text)
+    DisposableEffect(id) {
+        onDispose {
+            app.scope.launch {
+                val stored = app.db.memos().get(id) ?: return@launch
+                val draft = stored.status == MemoStatus.DRAFT || stored.status == MemoStatus.FAILED
+                if (draft && loadedFor != null && stored.text != latest) app.db.memos().upsert(stored.copy(text = latest))
+            }
         }
     }
     if (memo == null) {
