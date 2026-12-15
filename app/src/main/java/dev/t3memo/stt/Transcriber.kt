@@ -46,7 +46,9 @@ class Transcriber(private val store: ModelStore) {
     private fun load(model: SttModel): OfflineRecognizer {
         recognizer?.let { if (loadedId == model.id) return it else it.release() }
         val dir = store.dir(model)
-        fun path(suffix: String) = File(dir, model.files.first { it.name.endsWith(suffix) }.name).absolutePath
+        // Whisper files carry a size prefix ("tiny-encoder…"); "uncached_decode…" must not match "cached_decode…".
+        fun path(suffix: String) =
+            File(dir, model.files.first { it.name == suffix || it.name.endsWith("-$suffix") }.name).absolutePath
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
         val config = when (model.kind) {
             ModelKind.TRANSDUCER -> OfflineModelConfig(
