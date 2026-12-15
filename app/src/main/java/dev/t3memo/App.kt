@@ -77,13 +77,16 @@ class App : Application() {
         val current = db.memos().get(id) ?: return@launch
         val text = result.getOrNull()
         if (text == null) {
-            db.memos().upsert(current.copy(status = MemoStatus.RECORDED, error = result.exceptionOrNull()?.message))
+            db.memos().upsert(current.copy(status = memo.status, error = result.exceptionOrNull()?.message))
             return@launch
         }
         val settings = prefs.get()
+        // Only a first transcription takes the default project; a later one keeps the memo's own.
+        val first = memo.status == MemoStatus.RECORDED
         val draft = current.copy(
             text = text, status = MemoStatus.DRAFT,
-            projectId = settings.project?.id, projectName = settings.project?.name,
+            projectId = if (first) settings.project?.id else current.projectId,
+            projectName = if (first) settings.project?.name else current.projectName,
         )
         db.memos().upsert(draft)
         if (!settings.reviewBeforeSend && text.isNotBlank()) queue(draft)
@@ -94,13 +97,13 @@ class App : Application() {
         SendWorker.enqueue(this, prefs.get().wifiOnly)
     }
 
-    suspend fun delete(memo: Memo) {
-        File(memo.audioPath).delete()
-        db.memos().delete(memo.id)
     /** Memos queued for one server go back to drafts rather than to a different server. */
     suspend fun unqueue() {
         db.memos().byStatus(MemoStatus.QUEUED).forEach { db.memos().upsert(it.copy(status = MemoStatus.DRAFT, error = null)) }
     }
 
+    suspend fun delete(memo: Memo) {
+        File(memo.audioPath).delete()
+        db.memos().delete(memo.id)
     }
 }
