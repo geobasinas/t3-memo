@@ -53,7 +53,7 @@ interface MemoDao {
     @Upsert
     suspend fun upsert(memo: Memo)
 
-    @Query("UPDATE memos SET status = 'DRAFT', error = NULL WHERE status = 'QUEUED'")
+    @Query("UPDATE memos SET status = '${MemoStatus.DRAFT}', error = NULL WHERE status = '${MemoStatus.QUEUED}'")
     suspend fun unqueue()
 
     @Query("DELETE FROM memos WHERE id = :id")
