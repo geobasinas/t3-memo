@@ -64,6 +64,7 @@ class Transcriber(private val store: ModelStore) {
                 whisper = OfflineWhisperModelConfig(
                     encoder = path("encoder.int8.onnx"),
                     decoder = path("decoder.int8.onnx"),
+                    language = "", // empty lets Whisper detect the language
                 ),
                 tokens = path("tokens.txt"), modelType = "whisper", numThreads = threads,
             )
