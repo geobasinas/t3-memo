@@ -97,7 +97,6 @@ class T3Client(private val http: OkHttpClient, private val prefs: Prefs, private
             prefs.setServerUrl(base)
             vault.token = access
         }
-        prefs.setServerUrl(base)
         refresh()
     }
 
@@ -219,7 +218,9 @@ class T3Client(private val http: OkHttpClient, private val prefs: Prefs, private
     private fun awaitCallback(server: ServerSocket): Uri {
         while (true) {
             server.accept().use { socket ->
-                val line = socket.getInputStream().bufferedReader().readLine().orEmpty()
+                // A local connection that sends nothing must not hold up the browser's callback.
+                socket.soTimeout = 3_000
+                val line = runCatching { socket.getInputStream().bufferedReader().readLine() }.getOrNull() ?: return@use
                 val path = line.split(" ").getOrNull(1).orEmpty()
                 val hit = path.startsWith("/callback")
                 val body = if (hit) DONE_PAGE else ""
