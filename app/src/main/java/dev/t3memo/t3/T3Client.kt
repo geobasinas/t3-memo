@@ -44,7 +44,8 @@ class T3Client(private val http: OkHttpClient, private val prefs: Prefs, private
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json".toMediaType()
 
-    suspend fun signIn(context: Context, address: String) = withContext(Dispatchers.IO) {
+    /** [onServerChanged] runs before the new sign-in is stored, when it is for a different server than the last one. */
+    suspend fun signIn(context: Context, address: String, onServerChanged: suspend () -> Unit) = withContext(Dispatchers.IO) {
         val base = normalize(address)
         val resource = getJson("$base/.well-known/oauth-protected-resource/mcp")
         val issuer = resource["authorization_servers"]!!.jsonArray.first().jsonPrimitive.content.trimEnd('/')
@@ -89,7 +90,12 @@ class T3Client(private val http: OkHttpClient, private val prefs: Prefs, private
                 .add("code_verifier", verifier).add("redirect_uri", redirect).add("resource", mcp).build()
             val token = http.newCall(Request.Builder().url(meta.string("token_endpoint")).post(form).build())
                 .execute().use { parse(it.body!!.string()) }
-            vault.token = token["access_token"]?.jsonPrimitive?.contentOrNull ?: throw IOException("Sign-in failed")
+            val access = token["access_token"]?.jsonPrimitive?.contentOrNull ?: throw IOException("Sign-in failed")
+            // The old token must never meet the new address, nor the new token the old one.
+            vault.token = null
+            if (prefs.get().serverUrl.let { it.isNotBlank() && it != base }) onServerChanged()
+            prefs.setServerUrl(base)
+            vault.token = access
         }
         prefs.setServerUrl(base)
         refresh()

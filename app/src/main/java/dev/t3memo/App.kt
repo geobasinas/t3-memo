@@ -97,5 +97,10 @@ class App : Application() {
     suspend fun delete(memo: Memo) {
         File(memo.audioPath).delete()
         db.memos().delete(memo.id)
+    /** Memos queued for one server go back to drafts rather than to a different server. */
+    suspend fun unqueue() {
+        db.memos().byStatus(MemoStatus.QUEUED).forEach { db.memos().upsert(it.copy(status = MemoStatus.DRAFT, error = null)) }
+    }
+
     }
 }

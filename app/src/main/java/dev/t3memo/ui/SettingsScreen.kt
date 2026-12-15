@@ -112,7 +112,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onModels: () -> Unit) {
                             working = true
                             error = null
                             scope.launch {
-                                runCatching { app.t3.signIn(context, address) }
+                                runCatching { app.t3.signIn(context, address) { app.unqueue() } }
                                     .onSuccess { SendWorker.enqueue(app, app.prefs.get().wifiOnly) }
                                     .onFailure { error = it.message ?: "Sign-in failed" }
                                 working = false
