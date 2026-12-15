@@ -7,6 +7,7 @@ import android.media.MediaRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -66,9 +67,10 @@ class Recorder(private val scope: CoroutineScope) {
 
     /** Stops and writes a WAV file. Returns the duration in ms. */
     suspend fun stop(out: File): Long {
-        job?.cancel()
-        job?.join()
+        // A second Stop tap finds no job and saves nothing.
+        val running = job ?: return 0
         job = null
+        running.cancelAndJoin()
         record?.run {
             runCatching { stop() }
             release()
