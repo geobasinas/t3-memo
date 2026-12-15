@@ -98,9 +98,7 @@ class App : Application() {
     }
 
     /** Memos queued for one server go back to drafts rather than to a different server. */
-    suspend fun unqueue() {
-        db.memos().byStatus(MemoStatus.QUEUED).forEach { db.memos().upsert(it.copy(status = MemoStatus.DRAFT, error = null)) }
-    }
+    suspend fun unqueue() = db.memos().unqueue()
 
     suspend fun delete(memo: Memo) {
         File(memo.audioPath).delete()
