@@ -19,9 +19,12 @@ import java.util.concurrent.TimeUnit
 class SendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as App
-        for (memo in app.db.memos().byStatus(MemoStatus.QUEUED)) {
+        for (queued in app.db.memos().byStatus(MemoStatus.QUEUED)) {
+            // Edited or deleted while an earlier memo was sending.
+            val memo = app.db.memos().get(queued.id)?.takeIf { it.status == MemoStatus.QUEUED } ?: continue
             try {
                 val launched = app.t3.launch(memo)
+                if (app.db.memos().get(memo.id) == null) continue
                 app.db.memos().upsert(
                     memo.copy(status = MemoStatus.SENT, threadId = launched.threadId, threadLink = launched.link, error = null),
                 )
